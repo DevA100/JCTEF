@@ -1,23 +1,24 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
-import { CldImage, getCldImageUrl } from "next-cloudinary";
+import { Image as SanityImage } from "next-sanity/image";
 import { type ComponentProps, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { HeroSlide } from "@/lib/content";
+import type { CmsImage } from "@/lib/cms";
 import { cx } from "@/lib/cruise-utils";
+import { urlFor } from "@/sanity/image";
 
 const INTERVAL_MS = 6000;
 
-/** Same conversion for every size: the best format and quality each browser
- * supports (AVIF/WebP/JPEG, so HEIC originals never reach the page), cropped
- * around faces. */
-const CLD = { crop: "fill", gravity: "faces", format: "auto", quality: "auto" } as const;
 const DESKTOP_WIDTHS = [828, 1080, 1200, 1440, 1680, 1920, 2048];
 
+/** A hero photo: a Sanity image with its alt text (Site settings > Hero slides). */
+export type HeroSlide = CmsImage;
+
 /**
- * One hero photo, art-directed: CldImage renders a portrait (3:5) face crop
- * for phones, and a <source> swaps in a 16:9 face crop from 768px up. The
- * browser downloads only the one it needs.
+ * One hero photo, art-directed: a portrait (3:5) crop for phones, and a
+ * <source> that swaps in a 16:9 crop from 768px up. Both are cropped by
+ * Sanity's image CDN around the hotspot set in the Studio, in the best
+ * format each browser supports. The browser downloads only the one it needs.
  */
 function HeroPhoto({
   slide,
@@ -25,23 +26,23 @@ function HeroPhoto({
   ...imgProps
 }: { slide: HeroSlide } & Pick<ComponentProps<"img">, "className" | "fetchPriority" | "loading" | "onLoad">) {
   const desktopSrcSet = DESKTOP_WIDTHS.map(
-    (width) => `${getCldImageUrl({ src: slide.publicId, width, aspectRatio: "16:9", ...CLD })} ${width}w`,
+    (width) =>
+      `${urlFor(slide).width(width).height(Math.round((width * 9) / 16)).fit("crop").auto("format").quality(75).url()} ${width}w`,
   ).join(", ");
 
   return (
     // Positioned: next/image's `fill` needs its direct parent to be.
     <picture className="absolute inset-0">
       <source media="(min-width: 768px)" srcSet={desktopSrcSet} sizes="100vw" />
-      <CldImage
-        src={slide.publicId}
-        alt={slide.alt}
-        fill
+      {/* 1200 × 2000: every size in the srcset is a 3:5 crop around the hotspot. */}
+      <SanityImage
+        src={slide}
+        alt={slide.alt ?? ""}
+        width={1200}
+        height={2000}
         sizes="100vw"
-        aspectRatio="3:5"
-        {...CLD}
         {...imgProps}
-        style={{ objectPosition: slide.focus }}
-        className={cx("object-cover", className)}
+        className={cx("absolute inset-0 size-full object-cover", className)}
       />
     </picture>
   );
@@ -116,7 +117,7 @@ export function HeroSlideshow({ slides }: { slides: HeroSlide[] }) {
           const zooming = active || i === prev;
           return (
             <div
-              key={slide.publicId}
+              key={slide.asset._id}
               aria-hidden={!active}
               className={cx(
                 "absolute inset-0 transition-opacity duration-1000 ease-in-out motion-reduce:duration-0",
@@ -158,7 +159,7 @@ export function HeroSlideshow({ slides }: { slides: HeroSlide[] }) {
             </button>
             <ul className="flex items-center" aria-label="Hero photos">
               {slides.map((slide, i) => (
-                <li key={slide.publicId}>
+                <li key={slide.asset._id}>
                   <button
                     type="button"
                     onClick={() => show(i)}

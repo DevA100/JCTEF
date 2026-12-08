@@ -1,13 +1,13 @@
-import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 import { Baloo_2, Bricolage_Grotesque } from "next/font/google";
 import { AnalyticsClicks } from "@/components/analytics/analytics-clicks";
 import { ConsentBanner } from "@/components/analytics/consent-banner";
 import { BackToTop } from "@/components/layout/back-to-top";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { events, seo, site } from "@/lib/content";
-import { openGraphDefaults, siteUrl, twitterDefaults } from "@/lib/metadata";
-import "./globals.css";
+import { site } from "@/lib/content";
+import { getResetRegistrationUrls } from "@/lib/events";
+import "@/app/globals.css";
 
 // Cruise UI type: Baloo 2 for display, Bricolage Grotesque for body text.
 const baloo = Baloo_2({
@@ -22,21 +22,6 @@ const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
   display: "swap",
 });
-
-export const metadata: Metadata = {
-  // Absolute URLs for every preview image and canonical link (previews break
-  // with relative URLs). Set NEXT_PUBLIC_SITE_URL=https://jctef.org in production.
-  metadataBase: siteUrl,
-  title: {
-    default: seo.home.title,
-    template: `%s | ${site.shortName}`,
-  },
-  description: seo.home.description,
-  // Defaults for pages without their own metadata. Pages use pageMetadata()
-  // (src/lib/metadata.ts), which repeats these, since openGraph isn't merged.
-  openGraph: { ...openGraphDefaults, url: "/", title: seo.home.title, description: seo.home.description },
-  twitter: { ...twitterDefaults, title: seo.home.title, description: seo.home.description },
-};
 
 /** Organization structured data for search engines. */
 const organizationJsonLd = {
@@ -62,11 +47,15 @@ const organizationJsonLd = {
   },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#0a1f5c", // brand navy (--deep)
-};
-
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/**
+ * The whole public-site page: fonts, stylesheet, header, footer, cookie
+ * banner and analytics. Used by the site's root layout, app/(site)/layout.tsx,
+ * and by the site-wide 404 page, app/global-not-found.tsx. Sanity Studio at
+ * /studio has its own root layout without any of this.
+ */
+export async function SiteDocument({ children }: { children: ReactNode }) {
+  // RESET registration links (from the events in the Studio), for analytics.
+  const resetUrls = await getResetRegistrationUrls();
   return (
     <html lang="en-GB" data-scroll-behavior="smooth" className={`${baloo.variable} ${bricolage.variable}`}>
       <body className="cruise flex min-h-dvh flex-col antialiased" data-corners="soft">
@@ -85,7 +74,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <BackToTop />
         <AnalyticsClicks
           donateUrl={site.donateUrl}
-          resetUrls={events.flatMap((event) => (event.slug.startsWith("reset") && event.cta ? [event.cta.href] : []))}
+          resetUrls={resetUrls}
         />
         <script
           type="application/ld+json"

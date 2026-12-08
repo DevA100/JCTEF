@@ -1,9 +1,10 @@
 import { CruiseAvatar } from "@/components/cruise/avatar";
-import { home, testimonials, type Testimonial } from "@/lib/content";
+import { getHomepageStories, type HomepageStory } from "@/lib/cms";
+import { home } from "@/lib/content";
 import { SectionHeading } from "./section-heading";
 import { Reveal } from "@/components/motion/reveal";
 
-function Person({ item }: { item: Testimonial }) {
+function Person({ item }: { item: HomepageStory }) {
   return (
     <div className="flex items-center gap-3">
       {/* Initials only until the fellows send photos. */}
@@ -16,7 +17,9 @@ function Person({ item }: { item: Testimonial }) {
   );
 }
 
-export function Testimonials() {
+/** "In their words": alumni stories switched on for the homepage in the Studio (up to 3). */
+export async function Testimonials() {
+  const testimonials = await getHomepageStories();
   if (testimonials.length === 0) return null;
   const { testimonials: copy } = home;
 

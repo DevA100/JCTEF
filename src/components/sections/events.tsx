@@ -1,10 +1,10 @@
 import { CalendarDays, Clock, MapPin } from "lucide-react";
-import Image from "next/image";
+import { Image as SanityImage } from "next-sanity/image";
 import { CruiseBadge } from "@/components/cruise/badge";
 import { CruiseCountdown } from "@/components/cruise/countdown";
 import { ButtonLink } from "@/components/layout/button-link";
-import { home, type JctefEvent } from "@/lib/content";
-import { getUpcomingEvents } from "@/lib/events";
+import { home } from "@/lib/content";
+import { getUpcomingEvents, type SiteEvent } from "@/lib/events";
 import { SectionHeading } from "./section-heading";
 import { Reveal } from "@/components/motion/reveal";
 
@@ -13,7 +13,7 @@ function directionsUrl(venue: string) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(venue)}`;
 }
 
-function EventMeta({ event }: { event: JctefEvent }) {
+function EventMeta({ event }: { event: SiteEvent }) {
   return (
     <ul className="grid gap-2 text-small">
       <li className="flex items-start gap-2">
@@ -51,7 +51,7 @@ function EventMeta({ event }: { event: JctefEvent }) {
 }
 
 /**
- * Upcoming events. The first dated event in content.ts is featured with a
+ * Upcoming events (edited in the Studio). The first dated event is featured with a
  * live countdown (the only client JS in this section). Finished events are
  * dropped automatically (see getUpcomingEvents).
  */
@@ -73,11 +73,9 @@ export async function Events() {
           >
             {featured.image && (
               <div className="border-b-(length:--border-w) border-ink bg-surface md:border-r-(length:--border-w) md:border-b-0">
-                <Image
-                  src={featured.image.src}
-                  alt={featured.image.alt}
-                  width={featured.image.width}
-                  height={featured.image.height}
+                <SanityImage
+                  src={featured.image}
+                  alt={featured.image.alt ?? ""}
                   sizes="(min-width: 768px) 440px, 100vw"
                   className="h-auto w-full"
                 />
@@ -98,9 +96,14 @@ export async function Events() {
               {featured.startsAt && (
                 <CruiseCountdown target={featured.startsAt} label={home.events.countdownLabel} urgent={false} showDays />
               )}
-              {featured.cta && (
-                <div>
-                  <ButtonLink href={featured.cta.href}>{featured.cta.label}</ButtonLink>
+              {(featured.cta || featured.secondaryCta) && (
+                <div className="flex flex-wrap gap-3">
+                  {featured.cta && <ButtonLink href={featured.cta.href}>{featured.cta.label}</ButtonLink>}
+                  {featured.secondaryCta && (
+                    <ButtonLink href={featured.secondaryCta.href} variant="secondary">
+                      {featured.secondaryCta.label}
+                    </ButtonLink>
+                  )}
                 </div>
               )}
             </div>
@@ -117,11 +120,18 @@ export async function Events() {
                 <h3 className="text-h3">{event.title}</h3>
                 <EventMeta event={event} />
                 <p className="text-ink-muted">{event.summary}</p>
-                {event.cta && (
-                  <div>
-                    <ButtonLink href={event.cta.href} variant="secondary">
-                      {event.cta.label}
-                    </ButtonLink>
+                {(event.cta || event.secondaryCta) && (
+                  <div className="flex flex-wrap gap-3">
+                    {event.cta && (
+                      <ButtonLink href={event.cta.href} variant="secondary">
+                        {event.cta.label}
+                      </ButtonLink>
+                    )}
+                    {event.secondaryCta && (
+                      <ButtonLink href={event.secondaryCta.href} variant="secondary">
+                        {event.secondaryCta.label}
+                      </ButtonLink>
+                    )}
                   </div>
                 )}
               </li>

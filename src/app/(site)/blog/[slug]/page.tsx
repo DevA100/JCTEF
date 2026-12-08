@@ -4,14 +4,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PostBody } from "@/components/blog/post-body";
 import { PostCover } from "@/components/sections/post-cover";
 import { formatPostDate, getPost, getPostSlugs } from "@/lib/blog";
 import { cloudinaryTransform } from "@/lib/cloudinary";
 import { pageMetadata, SHARE_IMAGE_SIZE } from "@/lib/metadata";
+import { shareImageUrl } from "@/sanity/image";
 
-// Unknown slugs fall through to notFound() in <Post> below.
-export function generateStaticParams() {
-  return getPostSlugs().map((slug) => ({ slug }));
+/** Rendered as a 404: Cache Components needs at least one param at build time. */
+const NO_POSTS_YET = "no-posts-yet";
+
+// Every published post is prerendered at build time. Posts published later
+// are rendered on their first visit and then cached. Unknown slugs fall
+// through to notFound() in <Post> below.
+export async function generateStaticParams() {
+  const slugs = await getPostSlugs();
+  return (slugs.length ? slugs : [NO_POSTS_YET]).map((slug) => ({ slug }));
 }
 
 /** Exactly 1200 × 630 JPG: some apps don't show WebP or AVIF in previews. */
@@ -24,10 +32,13 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
 
   const cover = post.cover;
   const alt = cover?.alt || post.title;
+  // No cover: undefined here, and Next.js uses the post's own card from
+  // ./opengraph-image.tsx instead (file-based images take priority).
   const images = !cover
-    ? // No cover: the post's own card from ./opengraph-image.tsx.
-      [{ url: `/blog/${slug}/opengraph-image/card`, ...SHARE_IMAGE_SIZE, alt: post.title, type: "image/png" }]
-    : cover.src.startsWith("https://res.cloudinary.com/")
+    ? undefined
+    : cover.sanity
+      ? [{ url: shareImageUrl(cover.sanity), ...SHARE_IMAGE_SIZE, alt, type: "image/jpeg" }]
+      : cover.src.startsWith("https://res.cloudinary.com/")
       ? [{ url: cloudinaryTransform(cover.src, SHARE_CROP), ...SHARE_IMAGE_SIZE, alt, type: "image/jpeg" }]
       : [{ url: cover.src, alt, ...(cover.width && cover.height ? { width: cover.width, height: cover.height } : {}) }];
 
@@ -91,7 +102,6 @@ function PostPlaceholder() {
 async function Post({ params }: Pick<PageProps<"/blog/[slug]">, "params">) {
   const post = await getPost((await params).slug);
   if (!post) notFound();
-  const { Content } = post;
 
   return (
     <>
@@ -107,7 +117,7 @@ async function Post({ params }: Pick<PageProps<"/blog/[slug]">, "params">) {
       </div>
 
       <TrackPostRead slug={post.slug} className="prose-jctef measure">
-        <Content />
+        {post.source === "sanity" ? <PostBody value={post.body} /> : <post.Content />}
       </TrackPostRead>
     </>
   );

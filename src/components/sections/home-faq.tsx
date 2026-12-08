@@ -1,10 +1,38 @@
 import Link from "next/link";
+import { PortableText, type PortableTextComponents } from "next-sanity";
 import { CruiseAccordion } from "@/components/cruise/accordion";
 import { ButtonLink } from "@/components/layout/button-link";
-import { faqs } from "@/lib/content";
+import { getFaqs } from "@/lib/cms";
 import { SectionHeading } from "./section-heading";
 
-export function HomeFaq() {
+/** Answers: paragraphs, bold, italic, lists and links (edited in the Studio). */
+const answerComponents: PortableTextComponents = {
+  marks: {
+    link: ({ value, children }) => {
+      const href = String(value?.href ?? "");
+      // Only https:// and site paths (the Studio allows nothing else).
+      if (!/^(https:\/\/|\/(?!\/))/.test(href)) return <>{children}</>;
+      return href.startsWith("/") ? (
+        <Link href={href} className="text-link">
+          {children}
+        </Link>
+      ) : (
+        <a href={href} className="text-link" target="_blank" rel="noopener noreferrer">
+          {children}
+          <span className="visually-hidden"> (opens in a new tab)</span>
+        </a>
+      );
+    },
+  },
+  list: {
+    bullet: ({ children }) => <ul className="grid list-disc gap-1 pl-6">{children}</ul>,
+    number: ({ children }) => <ol className="grid list-decimal gap-1 pl-6">{children}</ol>,
+  },
+};
+
+export async function HomeFaq() {
+  const faqs = await getFaqs();
+  if (faqs.length === 0) return null;
   return (
     <section aria-labelledby="home-faq-title" className="section">
       <div className="site-container grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
@@ -22,10 +50,10 @@ export function HomeFaq() {
             title: item.question,
             content: (
               <div className="grid gap-3">
-                <p>{item.answer}</p>
-                {item.link && (
+                <PortableText value={item.answer} components={answerComponents} onMissingComponent={false} />
+                {item.linkUrl && item.linkLabel && (
                   <p>
-                    <TextLink href={item.link.href}>{item.link.label}</TextLink>
+                    <TextLink href={item.linkUrl}>{item.linkLabel}</TextLink>
                   </p>
                 )}
               </div>

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Image as SanityImage } from "next-sanity/image";
 import type { PostCover as Cover } from "@/lib/blog";
 import { cx } from "@/lib/cruise-utils";
 
@@ -9,6 +10,9 @@ import { cx } from "@/lib/cruise-utils";
  *
  * - "card": always 16:9, cropped to fill; decorative (the card has the title).
  * - "page": the full cover at its own shape when its size is known.
+ *
+ * Sanity covers go through next-sanity/image: Sanity's CDN serves each size
+ * as AVIF/WebP, cropped around the hotspot set in the Studio.
  */
 export function PostCover({
   cover,
@@ -40,6 +44,20 @@ export function PostCover({
       ? { loading: "eager" as const, ...(eager === "high" && { fetchPriority: "high" as const }) }
       : {};
 
+  if (cover?.sanity && variant === "page" && cover.width && cover.height) {
+    return (
+      <SanityImage
+        src={cover.sanity}
+        alt={alt}
+        width={cover.width}
+        height={cover.height}
+        sizes={sizes}
+        {...loadingProps}
+        className={cx("h-auto w-full", className)}
+      />
+    );
+  }
+
   if (cover && variant === "page" && cover.width && cover.height) {
     return (
       <Image
@@ -56,7 +74,10 @@ export function PostCover({
 
   return (
     <div className={cx("relative aspect-video w-full overflow-hidden", className)}>
-      {cover ? (
+      {cover?.sanity ? (
+        // `fill` + object-cover: next-sanity/image positions the crop on the hotspot.
+        <SanityImage src={cover.sanity} alt={alt} fill sizes={sizes} {...loadingProps} className="object-cover" />
+      ) : cover ? (
         <Image src={cover.src} alt={alt} fill sizes={sizes} {...loadingProps} className="object-cover" />
       ) : (
         <Placeholder title={title} large={variant === "page"} />
