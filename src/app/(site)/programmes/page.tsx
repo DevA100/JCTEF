@@ -12,11 +12,14 @@ import { programmes, seo } from "@/lib/content";
 import { Reveal } from "@/components/motion/reveal";
 import { TrackProgrammeViews } from "@/components/analytics/trackers";
 import { InitiativeHighlights } from "@/components/sections/initiative-highlights";
+import { getHighlights } from "@/lib/cms";
 import { cloudinaryTransform, fullTransform } from "@/lib/cloudinary";
 
 export const metadata: Metadata = pageMetadata({ ...seo.programmes, path: "/programmes" });
 
-export default function ProgrammesPage() {
+export default async function ProgrammesPage() {
+  // Highlights ticked "Programmes page" in the Studio, under their initiative.
+  const highlights = await getHighlights("programmes");
   return (
     <>
       <PageHero eyebrow={programmes.intro.eyebrow} title={programmes.intro.title} text={programmes.intro.text}>
@@ -72,8 +75,8 @@ export default function ProgrammesPage() {
                       {p}
                     </p>
                   ))}
-                  {item.highlights && item.highlights.length > 0 && (
-                    <InitiativeHighlights id={item.id} highlights={item.highlights} />
+                  {highlights.some((h) => h.initiative === item.id) && (
+                    <InitiativeHighlights id={item.id} highlights={highlights.filter((h) => h.initiative === item.id)} />
                   )}
                   {item.cta && (
                     <div className="pt-2">

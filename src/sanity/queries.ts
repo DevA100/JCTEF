@@ -31,3 +31,62 @@ export const POST_QUERY = defineQuery(`*[${PUBLISHED_POST} && slug.current == $s
     _type == "image" => ${IMAGE}
   }
 }`);
+
+/* -------------------------------------------------------------------------- */
+/* Site content (phase 2)                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** Published documents of one type (drafts and scheduled versions excluded). */
+const PUBLISHED = `!(_id in path("drafts.**")) && !(_id in path("versions.**"))`;
+
+/** The one Site settings document (fixed ID). */
+export const SITE_SETTINGS_QUERY = defineQuery(`*[_id == "siteSettings"][0]{
+  impactFigures[]{value, label},
+  heroSlides[]${IMAGE},
+  outreachGallery[]${IMAGE}
+}`);
+
+/** Dated events first (soonest first), then "to be announced" ones in the order they were added. */
+export const EVENTS_QUERY = defineQuery(`*[_type == "event" && ${PUBLISHED} && defined(slug.current)]
+  | order(coalesce(dateToBeAnnounced, false) asc, startDateTime asc, _createdAt asc){
+  title,
+  "slug": slug.current,
+  tagline,
+  dateToBeAnnounced,
+  toBeAnnouncedText,
+  startDateTime,
+  endDateTime,
+  area,
+  venue,
+  venueConfirmed,
+  description,
+  poster${IMAGE},
+  registrationLabel,
+  registrationUrl,
+  secondaryCtaLabel,
+  secondaryCtaUrl
+}`);
+
+/** In the order set by dragging in the Studio. */
+export const ALUMNI_QUERY = defineQuery(`*[_type == "alumni" && ${PUBLISHED}] | order(orderRank){
+  name,
+  profession,
+  location,
+  photo${IMAGE},
+  story,
+  featuredOnHomepage,
+  "cohort": cohort->{number, label, startDate, endDate, format, summary}
+}`);
+
+export const TEAM_QUERY = defineQuery(`*[_type == "teamMember" && ${PUBLISHED}] | order(orderRank){
+  name, role, location, bio, linkedin, photo${IMAGE}
+}`);
+
+export const FAQS_QUERY = defineQuery(`*[_type == "faq" && ${PUBLISHED}] | order(orderRank){
+  question, answer, linkLabel, linkUrl
+}`);
+
+/** Highlights for one page ("institute" or "programmes"), in the order set in the Studio. */
+export const HIGHLIGHTS_QUERY = defineQuery(`*[_type == "highlight" && ${PUBLISHED} && $page in showOn] | order(orderRank){
+  title, initiative, dateLabel, location, description, images[]${IMAGE}
+}`);

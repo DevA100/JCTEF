@@ -2,27 +2,20 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { CldImage } from "next-cloudinary";
-import Image from "next/image";
+import { Image as SanityImage } from "next-sanity/image";
 import { useRef, useState } from "react";
 import { Reveal } from "@/components/motion/reveal";
-import { cloudinaryTransform, fullTransform, tileTransform } from "@/lib/cloudinary";
+import type { CmsImage } from "@/lib/cms";
 import { cx } from "@/lib/cruise-utils";
-import type { OutreachPhoto } from "@/lib/content";
 
-const CLD = { format: "auto", quality: "auto" } as const;
+/** A Sanity image with its alt text; the caption shows under the tile and in the lightbox. */
+export type GalleryPhoto = { image: CmsImage; alt: string; caption: string };
 
-/**
- * A photo is either a public ID on the dreezy cloud (CldImage) or a full
- * Cloudinary URL on any cloud, e.g. fccjt5sr. For URLs, Cloudinary itself
- * resizes and crops through `cloudinaryTransform`, like CldImage does.
- */
-export type GalleryPhoto = OutreachPhoto;
-
-const photoKey = (photo: GalleryPhoto) => photo.src ?? photo.publicId;
+const photoKey = (photo: GalleryPhoto) => photo.image.asset._id;
 
 /**
- * The photo grid and its lightbox. Tiles are 4:3 face-aware crops, lazy
+ * The photo grid and its lightbox. Tiles are 4:3 crops around each photo's
+ * hotspot (set in the Studio), lazy
  * loaded and sized for the column width; the full-size photo is only
  * requested when the lightbox opens. The lightbox is a Base UI dialog styled
  * like CruiseModal (focus trap, Esc, focus back to the tile), wider so the
@@ -72,30 +65,16 @@ export function PhotoGallery({
                 onClick={() => show(i)}
                 className="relative block aspect-4/3 w-full cursor-zoom-in overflow-hidden bg-muted focus-visible:outline-offset-[-3px]"
               >
-                {photo.src === undefined ? (
-                  <CldImage
-                    src={photo.publicId}
-                    alt={photo.alt}
-                    fill
-                    sizes={sizes}
-                    crop="fill"
-                    gravity="faces"
-                    aspectRatio="4:3"
-                    loading="lazy"
-                    {...CLD}
-                    className="object-cover"
-                  />
-                ) : (
-                  <Image
-                    src={photo.src}
-                    loader={({ src, width }) => cloudinaryTransform(src, tileTransform(width))}
-                    alt={photo.alt}
-                    fill
-                    sizes={sizes}
-                    loading="lazy"
-                    className="object-cover"
-                  />
-                )}
+                {/* 800 × 600: every size in the srcset is a 4:3 crop around the hotspot. */}
+                <SanityImage
+                  src={photo.image}
+                  alt={photo.alt}
+                  width={800}
+                  height={600}
+                  sizes={sizes}
+                  loading="lazy"
+                  className="absolute inset-0 size-full object-cover"
+                />
                 <span className="visually-hidden"> (open larger view)</span>
               </button>
               {tileCaptions && photo.caption && (
@@ -162,34 +141,16 @@ export function PhotoGallery({
                 }}
               >
                 {/* Full size, uncropped: only requested now the lightbox is open. */}
-                {current.src === undefined ? (
-                  <CldImage
-                    key={current.publicId}
-                    src={current.publicId}
-                    alt={current.alt}
-                    width={1600}
-                    height={1200}
-                    crop="limit"
-                    sizes="(min-width: 960px) 896px, 100vw"
-                    {...CLD}
-                    draggable={false}
-                    style={{ objectPosition: current.focus }}
-                    className="mx-auto max-h-[calc(100dvh-12rem)] w-auto object-contain"
-                  />
-                ) : (
-                  <Image
-                    key={current.src}
-                    src={current.src}
-                    loader={({ src, width }) => cloudinaryTransform(src, fullTransform(width))}
-                    alt={current.alt}
-                    width={1600}
-                    height={1200}
-                    sizes="(min-width: 960px) 896px, 100vw"
-                    draggable={false}
-                    style={{ objectPosition: current.focus }}
-                    className="mx-auto max-h-[calc(100dvh-12rem)] w-auto object-contain"
-                  />
-                )}
+                {/* Only a width: the height follows the photo, so nothing is cropped. */}
+                <SanityImage
+                  key={photoKey(current)}
+                  src={current.image}
+                  alt={current.alt}
+                  width={1600}
+                  sizes="(min-width: 960px) 896px, 100vw"
+                  draggable={false}
+                  className="mx-auto max-h-[calc(100dvh-12rem)] w-auto object-contain"
+                />
               </div>
             )}
 

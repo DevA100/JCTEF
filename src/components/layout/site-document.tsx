@@ -5,7 +5,8 @@ import { ConsentBanner } from "@/components/analytics/consent-banner";
 import { BackToTop } from "@/components/layout/back-to-top";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { events, site } from "@/lib/content";
+import { site } from "@/lib/content";
+import { getResetRegistrationUrls } from "@/lib/events";
 import "@/app/globals.css";
 
 // Cruise UI type: Baloo 2 for display, Bricolage Grotesque for body text.
@@ -52,7 +53,9 @@ const organizationJsonLd = {
  * and by the site-wide 404 page, app/global-not-found.tsx. Sanity Studio at
  * /studio has its own root layout without any of this.
  */
-export function SiteDocument({ children }: { children: ReactNode }) {
+export async function SiteDocument({ children }: { children: ReactNode }) {
+  // RESET registration links (from the events in the Studio), for analytics.
+  const resetUrls = await getResetRegistrationUrls();
   return (
     <html lang="en-GB" data-scroll-behavior="smooth" className={`${baloo.variable} ${bricolage.variable}`}>
       <body className="cruise flex min-h-dvh flex-col antialiased" data-corners="soft">
@@ -71,7 +74,7 @@ export function SiteDocument({ children }: { children: ReactNode }) {
         <BackToTop />
         <AnalyticsClicks
           donateUrl={site.donateUrl}
-          resetUrls={events.flatMap((event) => (event.slug.startsWith("reset") && event.cta ? [event.cta.href] : []))}
+          resetUrls={resetUrls}
         />
         <script
           type="application/ld+json"

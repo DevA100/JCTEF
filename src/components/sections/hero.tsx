@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { CruiseButtonGroup, cruiseButtonClasses } from "@/components/cruise/button";
 import { cx } from "@/lib/cruise-utils";
-import { heroSlides, home } from "@/lib/content";
+import { getSiteSettings } from "@/lib/cms";
+import { home } from "@/lib/content";
 import { HeroSlideshow } from "./hero-slideshow";
 
 /** Eyebrow, heading, text and buttons. Server-rendered in both layouts. */
@@ -52,10 +53,10 @@ function HeroText({ onPhoto }: { onPhoto: boolean }) {
   );
 }
 
-export function Hero() {
-  // Photos need the Cloudinary cloud name; without it (or without photos),
+export async function Hero() {
+  // Photos come from Site settings > Hero slides in the Studio. Without any,
   // fall back to the original split layout with the illustration.
-  const slides = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ? heroSlides : [];
+  const { heroSlides: slides } = await getSiteSettings();
   if (slides.length === 0) {
     const { image } = home.hero;
     return (

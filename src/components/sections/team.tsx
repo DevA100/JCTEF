@@ -1,6 +1,6 @@
 import { MapPin } from "lucide-react";
 import { Reveal } from "@/components/motion/reveal";
-import { team } from "@/lib/content";
+import { getTeam } from "@/lib/cms";
 import { SectionHeading } from "./section-heading";
 import { TeamPhoto } from "./team-photo";
 
@@ -12,8 +12,10 @@ function LinkedInIcon() {
   );
 }
 
-/** "Meet our team" on /about, after the founder. */
-export function Team() {
+/** "Meet our team" on /about, after the founder. Edited in the Studio (Team), in the order set there. */
+export async function Team() {
+  const team = await getTeam();
+  if (team.length === 0) return null;
   return (
     <section id="team" aria-labelledby="team-title" className="section scroll-mt-20">
       <div className="site-container grid gap-10">
@@ -24,7 +26,7 @@ export function Team() {
         <Reveal as="ul" stagger className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 lg:gap-8">
           {team.map((member) => (
             <li key={member.name} className="brutal brutal-static flex flex-col overflow-hidden bg-surface">
-              <TeamPhoto src={member.image} name={member.name} alt={`${member.name}, ${member.role} at JCTEF`} />
+              <TeamPhoto image={member.photo} name={member.name} alt={member.photo?.alt || `${member.name}, ${member.role} at JCTEF`} />
               <div className="flex flex-1 items-start justify-between gap-3 border-t-2 border-ink p-4 md:p-5">
                 <div className="grid min-w-0 gap-1">
                   <h3 className="font-display text-[1.0625rem] leading-tight font-extrabold md:text-[1.25rem]">{member.name}</h3>

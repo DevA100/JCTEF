@@ -22,25 +22,12 @@ npm run build && npm run lint
 
 | What | Where |
 | --- | --- |
-| Page text, contact details, social links, events, FAQs, testimonials | `src/lib/content.ts` |
-| Blog posts | The JCTEF Studio at [jctef.org/studio](https://jctef.org/studio) (see [docs/editing-the-blog.md](docs/editing-the-blog.md)). Until Sanity is set up: `content/blog/<slug>.mdx` |
-| Images | `public/images/` (blog covers: `public/images/blog/`) |
+| Events, alumni and cohorts, homepage stories, the team, FAQs, highlights, impact figures, hero slides, outreach gallery | The JCTEF Studio at [jctef.org/studio](https://jctef.org/studio) (see [docs/editing-content.md](docs/editing-content.md)) |
+| Blog posts | The JCTEF Studio (see [docs/editing-the-blog.md](docs/editing-the-blog.md)). Until Sanity is set up: `content/blog/<slug>.mdx` |
+| Page text, headings, programme descriptions, contact details, social links | `src/lib/content.ts` |
+| Images used in code (logo, placeholders, local blog covers) | `public/images/` |
 
-**Events.** An event disappears from the site by itself once its `endsAt` time has passed. If it has no `endsAt`, it disappears at the end of its start day. An event with no date ("to be announced") always shows.
-
-**Homepage photos.** The slideshow behind the homepage heading uses photos hosted on Cloudinary (cloud `dreezy`), listed in `heroSlides` in `src/lib/content.ts`.
-
-1. Upload the photo to the Cloudinary Media Library. Any format works, including iPhone HEIC. Cloudinary converts each photo for every browser and crops it around faces, separately for phones and desktop.
-2. Copy its **public ID**, for example `IMG_7078_tocqtx`, into `heroSlides`. Don't paste the full URL.
-3. Write `alt` text describing who is in the photo and what is happening.
-4. Set `focus` to fine-tune the crop if a face is cut off, for example `"center 30%"`.
-
-Before you upload a photo:
-
-- Use **landscape** photos of about **1920 × 1080 pixels**, ideally **under 300 KB**.
-- Use only photos that everyone shown has agreed to.
-
-The site needs `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=dreezy` (see `.env.example`). If it's missing, or the list is empty, the homepage shows the illustration layout instead.
+The items above that used to be in `src/lib/content.ts` (events, alumni, team, FAQs, hero slides …) are still there until the Sanity migration is confirmed, but **the site no longer reads them**. Edit them in the Studio.
 
 **Blog posts.** Posts are written in Sanity Studio at `/studio`. See "Blog (Sanity)" below to set it up, and [docs/editing-the-blog.md](docs/editing-the-blog.md) for the team's guide. Until `NEXT_PUBLIC_SANITY_PROJECT_ID` is set, the blog still reads the MDX files in `content/blog/`: copy an existing `.mdx` file, change its frontmatter and text, and the file name becomes the web address.
 
@@ -151,18 +138,18 @@ You need Node.js 22.12 or later and admin access to the JCTEF organisation in Sa
 
    | Field | Value |
    | --- | --- |
-   | Name | Revalidate blog |
+   | Name | Revalidate site |
    | URL | `https://jctef.org/api/revalidate` |
    | Dataset | `production` |
    | Trigger on | Create, Update, Delete |
-   | Filter | `_type == "post"` |
+   | Filter | `_type in ["post", "event", "alumni", "cohort", "teamMember", "faq", "highlight", "siteSettings"]` |
    | Projection | `{_type, "slug": coalesce(after().slug.current, before().slug.current), "previousSlug": before().slug.current}` |
    | Status | Enabled |
    | HTTP method | POST |
    | Drafts | Off (the default: drafts never trigger it) |
    | Secret | the same value as `SANITY_REVALIDATE_SECRET` |
 
-   `previousSlug` means changing a post's web address also clears its old page. In the webhook's **attempts log**, a successful call returns `200` with the tags it expired. A `401` means the secret doesn't match.
+   Posts refresh their own page and the blog list (`previousSlug` means changing a post's web address also clears its old page). Every other type refreshes the pages that show it (cache tag `sanity:<type>`). In the webhook's **attempts log**, a successful call returns `200` with the tags it expired. A `401` means the secret doesn't match.
 
 ### Migrating the MDX posts (once)
 
@@ -171,6 +158,33 @@ You need Node.js 22.12 or later and admin access to the JCTEF organisation in Sa
 3. Migrate: `npm run migrate:blog`. Each post keeps its slug (so URLs and WordPress redirects keep working), and its cover is uploaded to Sanity with its alt text. Running it again creates no duplicates and skips posts already in Sanity. `-- --overwrite` replaces them, which also undoes any Studio edits.
 4. Delete the token (`npx sanity@latest tokens delete`) and remove it from `.env.local`.
 5. Keep `content/blog` until the migrated posts are checked. Then delete it, along with the MDX fallback in `src/lib/blog.ts`, `src/mdx-components.tsx`, `src/lib/mdx/` and `@next/mdx` (marked `TODO` in `src/lib/blog.ts`). The WordPress redirects in `next.config.ts` no longer depend on those files.
+
+## Site content (Sanity, phase 2)
+
+Events, alumni, cohorts, the team, FAQs, highlights and the homepage's Site settings (impact figures, hero slides, outreach gallery) are edited in the Studio too. The team's guide is [docs/editing-content.md](docs/editing-content.md).
+
+| What | Where |
+| --- | --- |
+| Schemas (fields, help text, validation) | `src/sanity/schema/` |
+| Studio sidebar (order, icons, Site settings opening its one document) | `src/sanity/structure.ts` |
+| Queries | `src/sanity/queries.ts` |
+| Reading the content (cached, tagged, fails loudly) | `src/lib/cms.ts`, `src/lib/events.ts` |
+| One-off import from `content.ts` | `scripts/migrate-content-to-sanity.ts` |
+
+- **Static pages.** Pages stay static. Every read is cached with a tag per type (`sanity:event`, `sanity:alumni`, `sanity:cohort`, `sanity:teamMember`, `sanity:faq`, `sanity:highlight`, `sanity:siteSettings`); the webhook expires only the tag of the type that changed. Events still drop off by themselves within an hour of ending.
+- **Fails loudly.** If Sanity can't be reached, or Site settings is missing, the build stops with a message saying so, rather than publishing pages with empty sections. A failed refresh after a publish keeps the last good page.
+- **Ordering.** Alumni, Team, FAQs and Highlights are ordered by dragging in the Studio ([@sanity/orderable-document-list](https://www.npmjs.com/package/@sanity/orderable-document-list), field `orderRank`).
+- **Images.** All of these come from Sanity's image CDN, cropped around the hotspot: squares for people, 4:3 for gallery tiles, 3:5 (phones) and 16:9 (desktop) for the hero.
+
+### Migrating (once)
+
+Same token as the blog migration (Editor role, in `.env.local` only):
+
+1. `npm run migrate:content -- --dry-run`: checks every document and image, writes nothing.
+2. `npm run migrate:content`: creates 30 documents (published) and uploads the images. Fixed IDs, so running it again creates no duplicates and skips documents already in Sanity; `-- --overwrite` replaces them (and undoes Studio edits).
+3. Update the webhook's **Filter** to the one in the table above, and rename it "Revalidate site".
+4. Build and compare every page with the live site, then deploy. **Migrate before deploying:** without Site settings in Sanity, the build fails on purpose.
+5. Delete the token. Once everything is confirmed, the old data in `content.ts` (events, alumni, cohorts, team, FAQs, `heroSlides`, `outreachPhotos`, `home.impact.stats`, the Tech Paragon `highlights`) can be deleted.
 
 ## Analytics
 

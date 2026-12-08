@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CruiseBadge } from "@/components/cruise/badge";
 import { CruiseSteps } from "@/components/cruise/steps";
 import { Alumni } from "@/components/sections/alumni";
+import { InstituteHighlights } from "@/components/sections/initiative-highlights";
 import { ButtonLink } from "@/components/layout/button-link";
 import { FeatureGrid } from "@/components/sections/feature-grid";
 import { PageHero } from "@/components/sections/page-hero";
@@ -85,6 +86,9 @@ export default function InstitutePage() {
       </section>
 
       <Alumni joinHref="#fellow" />
+
+      {/* Highlights ticked "Institute page" in the Studio (e.g. the Tech Paragon meetup). */}
+      <InstituteHighlights />
 
       <section id="jhci" aria-labelledby="jhci-title" className="section scroll-mt-20">
         <div className="site-container grid gap-10">
