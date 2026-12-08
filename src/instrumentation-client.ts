@@ -33,7 +33,10 @@ function scrubEvent(event: CaptureResult | null): CaptureResult | null {
   return event;
 }
 
-if (analyticsEnabled) {
+// No analytics in Sanity Studio (/studio): it's a staff tool, not the public site.
+const inStudio = window.location.pathname === "/studio" || window.location.pathname.startsWith("/studio/");
+
+if (analyticsEnabled && !inStudio) {
   try {
     posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
       api_host: ANALYTICS_PATH,

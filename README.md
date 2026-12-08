@@ -23,7 +23,7 @@ npm run build && npm run lint
 | What | Where |
 | --- | --- |
 | Page text, contact details, social links, events, FAQs, testimonials | `src/lib/content.ts` |
-| Blog posts | `content/blog/<slug>.mdx`, one file per post |
+| Blog posts | The JCTEF Studio at [jctef.org/studio](https://jctef.org/studio) (see [docs/editing-the-blog.md](docs/editing-the-blog.md)). Until Sanity is set up: `content/blog/<slug>.mdx` |
 | Images | `public/images/` (blog covers: `public/images/blog/`) |
 
 **Events.** An event disappears from the site by itself once its `endsAt` time has passed. If it has no `endsAt`, it disappears at the end of its start day. An event with no date ("to be announced") always shows.
@@ -42,7 +42,7 @@ Before you upload a photo:
 
 The site needs `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=dreezy` (see `.env.example`). If it's missing, or the list is empty, the homepage shows the illustration layout instead.
 
-**Blog posts.** To add a post, copy an existing `.mdx` file and change its frontmatter (the block between the `---` lines) and the text. The file name becomes the web address: `my-post.mdx` appears at `/blog/my-post`.
+**Blog posts.** Posts are written in Sanity Studio at `/studio`. See "Blog (Sanity)" below to set it up, and [docs/editing-the-blog.md](docs/editing-the-blog.md) for the team's guide. Until `NEXT_PUBLIC_SANITY_PROJECT_ID` is set, the blog still reads the MDX files in `content/blog/`: copy an existing `.mdx` file, change its frontmatter and text, and the file name becomes the web address.
 
 ## Email setup (Brevo)
 
@@ -100,6 +100,77 @@ Both forms have two kinds of spam protection:
 
 - a hidden "honeypot" field that bots fill in and people don't see
 - a limit of 5 submissions per visitor every 15 minutes
+
+## Blog (Sanity)
+
+Blog posts live in [Sanity](https://www.sanity.io), and the team edits them in **Sanity Studio**, which is built into the site at `/studio`. This is phase 1: only the blog is in Sanity. Everything else is still in `src/lib/content.ts`.
+
+### How it fits together
+
+| What | Where |
+| --- | --- |
+| Studio config (title "JCTEF", logo, `/studio`) | `sanity.config.ts`, `sanity.cli.ts` |
+| The post schema (fields, help text, validation) | `src/sanity/schema/post.ts` |
+| Studio page and its own root layout (no site header, CSS or analytics) | `src/app/(studio)/` |
+| The public site's pages and root layout | `src/app/(site)/` |
+| Sanity client, queries and image URLs | `src/sanity/` |
+| Reading posts (Sanity, or MDX until it's set up) | `src/lib/blog.ts` |
+| Rendering post text (Portable Text) | `src/components/blog/post-body.tsx` |
+| Webhook that refreshes pages when a post changes | `src/app/api/revalidate/route.ts` |
+| One-off import of the MDX posts | `scripts/migrate-blog-to-sanity.ts` |
+
+How it works:
+
+- **Static pages.** Pages stay static: every published post is built at deploy time. Reads are cached with Next.js cache tags (`sanity:posts` for the list, `sanity:post:<slug>` for each post).
+- **Refreshing after a change.** When a post is published, changed or unpublished, Sanity's webhook calls `/api/revalidate`, which checks the signature and expires only that post's page and the blog list. If a webhook is missed, the cache refreshes on its own after an hour.
+- **Drafts never reach the site.** The client reads with the `published` perspective and no token, and the queries also exclude draft IDs.
+- **Images.** Blog images come from Sanity's image CDN (`cdn.sanity.io`) through `next-sanity/image`: AVIF or WebP, sized for each screen, and cropped around the hotspot set in the Studio. Link previews use a 1200 × 630 JPG of the cover.
+- **Security headers.** `/studio` gets its own, looser headers (`studioSecurityHeaders` in `security-headers.mjs`). It's never indexed (a noindex meta tag plus `X-Robots-Tag`), and analytics don't load there. The public site's CSP only adds `https://cdn.sanity.io` to `img-src`.
+
+### Setting it up (once)
+
+You need Node.js 22.12 or later and admin access to the JCTEF organisation in Sanity.
+
+1. **Log in:** `npx sanity@latest login`
+2. **Create the project and its public "production" dataset.** Find the organisation ID in the address bar at sanity.io/manage (`…/organization/<id>`), then:
+   ```bash
+   npx sanity@latest init --bare --project-name "JCTEF website" --organization <org-id> --dataset production --visibility public
+   ```
+   It prints the project ID. If you'd rather click: sanity.io/manage → the JCTEF organisation → **Create project**, then add a **public** dataset named `production`. A public dataset means the site needs no read token. Drafts are never public either way.
+3. **Add to `.env.local`:** `NEXT_PUBLIC_SANITY_PROJECT_ID=<id>`, `NEXT_PUBLIC_SANITY_DATASET=production`, and `SANITY_REVALIDATE_SECRET=<openssl rand -base64 32>`.
+4. **Allow the Studio's addresses (CORS)** to sign in and talk to Sanity:
+   ```bash
+   export NEXT_PUBLIC_SANITY_PROJECT_ID=<id>
+   npx sanity@latest cors add https://jctef.org --credentials
+   npx sanity@latest cors add https://www.jctef.org --credentials
+   npx sanity@latest cors add http://localhost:3000 --credentials
+   ```
+5. **Invite editors:** sanity.io/manage → project → **Members**, with the **Editor** role.
+6. **Netlify:** add `NEXT_PUBLIC_SANITY_PROJECT_ID`, `NEXT_PUBLIC_SANITY_DATASET` and `SANITY_REVALIDATE_SECRET` (all contexts), then redeploy. Never add a write token to Netlify.
+7. **Webhook:** sanity.io/manage → project → **API** → **Webhooks** → **Create webhook**:
+
+   | Field | Value |
+   | --- | --- |
+   | Name | Revalidate blog |
+   | URL | `https://jctef.org/api/revalidate` |
+   | Dataset | `production` |
+   | Trigger on | Create, Update, Delete |
+   | Filter | `_type == "post"` |
+   | Projection | `{_type, "slug": coalesce(after().slug.current, before().slug.current), "previousSlug": before().slug.current}` |
+   | Status | Enabled |
+   | HTTP method | POST |
+   | Drafts | Off (the default: drafts never trigger it) |
+   | Secret | the same value as `SANITY_REVALIDATE_SECRET` |
+
+   `previousSlug` means changing a post's web address also clears its old page. In the webhook's **attempts log**, a successful call returns `200` with the tags it expired. A `401` means the secret doesn't match.
+
+### Migrating the MDX posts (once)
+
+1. Create a temporary write token: `npx sanity@latest tokens create "Blog migration (delete after)" --role=editor` (with `NEXT_PUBLIC_SANITY_PROJECT_ID` exported as above). Put it in `.env.local` as `SANITY_WRITE_TOKEN`. Never put it on Netlify or commit it.
+2. Check first: `npm run migrate:blog -- --dry-run`. Nothing is written; it prints what would happen and what needs a manual check.
+3. Migrate: `npm run migrate:blog`. Each post keeps its slug (so URLs and WordPress redirects keep working), and its cover is uploaded to Sanity with its alt text. Running it again creates no duplicates and skips posts already in Sanity. `-- --overwrite` replaces them, which also undoes any Studio edits.
+4. Delete the token (`npx sanity@latest tokens delete`) and remove it from `.env.local`.
+5. Keep `content/blog` until the migrated posts are checked. Then delete it, along with the MDX fallback in `src/lib/blog.ts`, `src/mdx-components.tsx`, `src/lib/mdx/` and `@next/mdx` (marked `TODO` in `src/lib/blog.ts`). The WordPress redirects in `next.config.ts` no longer depend on those files.
 
 ## Analytics
 
